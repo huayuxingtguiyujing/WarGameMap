@@ -54,7 +54,7 @@ namespace LZ.WarGameMap.Runtime
         public Vector3 originOffset = new Vector3(50, 0, 50);
 
         public Layout GetScreenLayout() {
-            Vector2 startPoint = new Vector2(0, 0);
+            Vector2 startPoint = new Vector2(originOffset.x, originOffset.z);
             Layout layout = new Layout(
                 Orientation.Layout_Pointy,
                 new Point(hexGridSize, hexGridSize),

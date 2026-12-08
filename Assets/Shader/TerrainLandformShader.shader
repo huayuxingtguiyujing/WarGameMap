@@ -9,6 +9,7 @@ Shader "WarGameMap/Terrain/TerrainLandform"
         _HexmapWidth("Hexmap Width", Int) = 256
         _HexmapHeight("Hexmap Height", Int) = 256
         _HexGridSize("Hex Grid Size", Float) = 20
+        _HexOriginXZ("Hex Origin XZ", Vector) = (0, 0, 0, 0)
         
         _TerrainTiling("Terrain Tiling", Float) = 4
         _TerrainNoiseScale("Terrain Noise Scale", Float) = 1

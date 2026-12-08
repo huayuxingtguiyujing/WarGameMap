@@ -506,7 +506,8 @@ namespace LZ.WarGameMap.MapEditor
             Vector2Int sampleFix = new Vector2Int((fixedTerSize - terrainSize) / 2, (fixedTerSize - terrainSize) / 2);
             Vector2Int pos = new Vector2Int(i, j) + longitudeAndLatitude * terrainSize + sampleFix;
 
-            Hexagon hex = HexHelper.PixelToAxialHex(pos, hexSet.hexGridSize, true);
+            Vector2 gridPos = new Vector2(pos.x - hexSet.originOffset.x, pos.y - hexSet.originOffset.z);
+            Hexagon hex = HexHelper.PixelToAxialHex(gridPos, hexSet.hexGridSize, true);
             Vector2Int offsetHex = HexHelper.AxialToOffset(hex);
 
             // TODO : 用下方的逻辑，为丘陵等地形也生成起伏

@@ -425,7 +425,7 @@ namespace LZ.WarGameMap.MapEditor
                 int i = index % fixedClsSize - fix;
 
                 Vector2 pos = new Vector2(i, j) + offset;
-                Hexagon hex = HexHelper.PixelToAxialHex(pos, hexGridSize, true);
+                Hexagon hex = HexHelper.PixelToAxialHex(pos, hexGridSize, layout);
 
                 HexAreaPointData hexData = HexHelper.GetPointHexArea(pos, hex, layout, innerHexRatio);
                 HandleHexPointData(index, ref hexData, ref hex);

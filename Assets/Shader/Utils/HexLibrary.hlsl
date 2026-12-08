@@ -4,13 +4,15 @@
 // NOTE : 这里放所有与 Hex 有关的方法
 #include "MathLibrary.hlsl"
 
+float4 _HexOriginXZ; // xy stores world X and Z for hex (0, 0).
+
 // cube hex 坐标转为 x y
 float2 CubeToWorldXZ(float3 cubePos, float _HexGridSize){
     float q = cubePos.x;
     float r = cubePos.y;
     float x = _HexGridSize * (sqrt(3.0) * q + sqrt(3.0)/2.0 * r);
     float z = _HexGridSize * (3.0/2.0 * r);
-    return float2(x, z);
+    return float2(x, z) + _HexOriginXZ.xy;
 }
 
 // TODO : 难道说 ？ offset hex  其实也是 世界坐标？？？？？？？
@@ -20,7 +22,7 @@ float2 OffsetToWorldXZ(float2 offsetPos, float _HexGridSize){
     float row = offsetPos.y;
     float x = _HexGridSize * (sqrt(3.0) * (col + 0.5 * (int(row) & 1)));
     float z = _HexGridSize * (3.0/2.0 * row);
-    return float2(x, z);
+    return float2(x, z) + _HexOriginXZ.xy;
 }
 
 float3 CubeCoordToOffset(float3 cubePos){
@@ -37,8 +39,9 @@ float3 OffsetCoordToCube(float3 offsetPos){
 
 // x y 坐标转为 cube hex 坐标
 float3 WorldToCube(float3 worldPos, float _HexGridSize){
-    float q = (sqrt(3)/3 * worldPos.x  -  1./3 * worldPos.z) / _HexGridSize;
-    float r = 2./3 * worldPos.z / _HexGridSize;
+    float2 gridXZ = worldPos.xz - _HexOriginXZ.xy;
+    float q = (sqrt(3)/3 * gridXZ.x - 1./3 * gridXZ.y) / _HexGridSize;
+    float r = 2./3 * gridXZ.y / _HexGridSize;
     float s = - q - r;
 
     float fix_q = round(q);

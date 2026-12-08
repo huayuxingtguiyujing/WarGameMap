@@ -674,7 +674,12 @@ namespace LZ.WarGameMap.MapEditor
                 {
                     throw new InvalidOperationException("地块目录必须是 Assets 下明确的有效目录");
                 }
+                int onlyUseLodLevel = terrain.GetOnlyUseLodLevel();
                 string clusterFilePattern = TerrainSettingSO.GetClusterFileSuffixName();
+                if (onlyUseLodLevel >= 0)
+                {
+                    clusterFilePattern = $"*_LOD{onlyUseLodLevel}_terrain_cluster.bytes";
+                }
                 var files = Directory.GetFiles(directory, clusterFilePattern, SearchOption.TopDirectoryOnly);
                 Array.Sort(files, StringComparer.Ordinal);
                 bool hasClusterFiles = files.Length > 0;
@@ -779,6 +784,10 @@ namespace LZ.WarGameMap.MapEditor
                     if (group == null)
                         group = settings.CreateGroup(registration.Group, false, false, true, null,
                             typeof(BundledAssetGroupSchema), typeof(ContentUpdateGroupSchema));
+                    if (registration.Group == MapStoreEnum.TerrainMeshAssetGroupName)
+                    {
+                        TerrainAddressablesEditor.ConfigureTerrainPacking(group);
+                    }
                     var entry = settings.CreateOrMoveEntry(registration.Guid, group);
                     if (registration.LabelUsesFileName && entry.address != registration.Address)
                     {

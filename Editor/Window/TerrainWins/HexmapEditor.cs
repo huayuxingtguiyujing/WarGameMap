@@ -237,7 +237,7 @@ namespace LZ.WarGameMap.MapEditor
                 int i = index % OuputTextureResolution;
 
                 Vector2 pos = new Vector2(i, j);
-                Hexagon hex = HexHelper.PixelToAxialHex(pos, hexGridSize, true);
+                Hexagon hex = HexHelper.PixelToAxialHex(pos, hexGridSize, layout);
 
                 switch (blendMethod) {
                     case BlendMethod.Catlike:

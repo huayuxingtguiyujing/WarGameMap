@@ -5,6 +5,13 @@ using System.IO;
 using UnityEngine;
 
 namespace LZ.WarGameMap.Runtime {
+    public enum TerrainLodUseMode
+    {
+        lod0 = 0,
+        lodmax = 1,
+        noOnlyUse = 2
+    }
+
     public static class MapTerrainEnum
     {
         public const int ClusterSize = 512;
@@ -29,6 +36,9 @@ namespace LZ.WarGameMap.Runtime {
         }
 
         [Header("LOD Setting")]
+        [LabelText("构建与运行时使用的 LOD")]
+        public TerrainLodUseMode build_runtime_onlyuselodx = TerrainLodUseMode.lod0;
+
         [LabelText("LOD总层级数")]
         public int LODLevel = 3;
 
@@ -43,6 +53,24 @@ namespace LZ.WarGameMap.Runtime {
             0.1f, 0.2f, 0.35f, 0.6f, 1.0f
         };  
 
+        public int GetOnlyUseLodLevel()
+        {
+            switch (build_runtime_onlyuselodx)
+            {
+                case TerrainLodUseMode.lod0:
+                    // 构建、runtime 时 只使用最低精度的 LOD0，不会动态切换地块LOD
+                    return 0;
+                case TerrainLodUseMode.lodmax:
+                    // 构建、runtime 时 只使用最高精度的 LOD，不会动态切换地块LOD
+                    return LODLevel - 1;
+                case TerrainLodUseMode.noOnlyUse:
+                    // 允许 LOD 切换
+                    return -1;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(build_runtime_onlyuselodx));
+            }
+        }
+
         public float GetSimplifyTarget(int lodLevel)
         {
             if(lodLevel < 0)
@@ -56,6 +84,9 @@ namespace LZ.WarGameMap.Runtime {
 
 
         [Header("Terrain Setting")]
+        [LabelText("缺少资产时也生成地块")]
+        public bool generateTerrainClusterWhenNoAsset = true;
+
         [LabelText("Terrain大小")]
         [Tooltip("大地图规模，表示共有多少个cluster，它不必是2的倍数")]
         public Vector3Int terrainSize = new Vector3Int(10, 0, 10);

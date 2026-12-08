@@ -45,6 +45,10 @@ namespace LZ.WarGameMap.Runtime
             this.clusterIdxList = clusterIdxList;
             this.shouldGenRiver = shouldGenRiver;                   // TODO : δ�������Ļ��ƿ��ܻ���
             this.shouldGenLODBySimplify = shouldGenLODBySimplify;
+            if (terSet.GetOnlyUseLodLevel() >= 0)
+            {
+                this.shouldGenLODBySimplify = false;
+            }
             this.useForRuntime = useForRuntime;
 
             tokenSrc = new CancellationTokenSource();
@@ -198,7 +202,12 @@ namespace LZ.WarGameMap.Runtime
             foreach (var idx in clusterIdxList)
             {
                 int i = idx.x; int j = idx.y;
-                if (useForRuntime)
+                int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
+                if (onlyUseLodLevel >= 0)
+                {
+                    await TerrainCtor.BuildCluster_OnlyLOD(i, j, onlyUseLodLevel, tokenSrc.Token);
+                }
+                else if (useForRuntime)
                 {
                     await TerrainCtor.BuildCluster_TerMesh(i, j, tokenSrc.Token);
                 }

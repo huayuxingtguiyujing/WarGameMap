@@ -9,6 +9,8 @@ namespace LZ.WarGameMap.Runtime
 
         private static readonly Plane mapPlane = new Plane(Vector3.up, Vector3.zero);
 
+        // TODO: 当前拾取使用 Y=0 平面。斜视起伏地形时，平面交点与可见地表交点的 XZ
+        // 可能跨过格边，导致高亮邻格。后续改为用实际地表的射线命中点查格。
         public static bool TryGetMouseMapPosition(Camera camera, out Vector3 mapPosition)
         {
             mapPosition = Vector3.zero;

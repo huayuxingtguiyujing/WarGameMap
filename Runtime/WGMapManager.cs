@@ -135,7 +135,7 @@ namespace LZ.WarGameMap.Runtime
             }
             runtimeAssets = await LoadAsset<MapRuntimeAssetsSO>(MapStoreEnum.RuntimeManifestAddress);
             if (runtimeAssets.assets == null || runtimeAssets.heightDataModels == null || runtimeAssets.heightDataModels.Count == 0
-                || runtimeAssets.clusters == null || runtimeAssets.clusters.Count == 0)
+                || runtimeAssets.clusters == null)
             {
                 throw new InvalidOperationException("The runtime map manifest is incomplete.");
             }
@@ -249,6 +249,19 @@ namespace LZ.WarGameMap.Runtime
         private async Task LoadTerrain()
         {
             var coordinates = new HashSet<Vector3Int>();
+            int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
+            int pendingClusterCount = 0;
+            foreach (MapRuntimeClusterEntry entry in runtimeAssets.clusters)
+            {
+                if (entry == null)
+                {
+                    throw new InvalidOperationException("The manifest contains an empty cluster entry.");
+                }
+                if (onlyUseLodLevel < 0 || entry.lodLevel == onlyUseLodLevel)
+                {
+                    pendingClusterCount++;
+                }
+            }
             int completed = 0;
             foreach (var cluster in runtimeAssets.clusters)
             {
@@ -256,6 +269,10 @@ namespace LZ.WarGameMap.Runtime
                 if (cluster == null)
                 {
                     throw new InvalidOperationException("The manifest contains an empty cluster entry.");
+                }
+                if (onlyUseLodLevel >= 0 && cluster.lodLevel != onlyUseLodLevel)
+                {
+                    continue;
                 }
                 var coordinate = new Vector3Int(cluster.longitude, cluster.latitude, cluster.lodLevel);
                 bool validIndex = cluster.idxX >= 0 && cluster.idxY >= 0
@@ -266,7 +283,7 @@ namespace LZ.WarGameMap.Runtime
                 {
                     throw new InvalidOperationException("Invalid or duplicate cluster coordinate: " + coordinate);
                 }
-                Debug.Log($"[WarGameMap] 加载地块 {coordinate}，进度 {completed}/{runtimeAssets.clusters.Count}。");
+                Debug.Log($"[WarGameMap] 加载地块 {coordinate}，进度 {completed}/{pendingClusterCount}。");
                 await TerrainCtor.ExportClusterByBinary(cluster.longitude, cluster.latitude, cluster.lodLevel);
                 CheckManagerAlive();
                 var loadedCluster = TerrainCtor.ClusterList[cluster.idxX, cluster.idxY];
@@ -275,17 +292,56 @@ namespace LZ.WarGameMap.Runtime
                     throw new InvalidOperationException("Cluster construction did not complete: " + coordinate);
                 }
                 completed++;
-                Debug.Log($"[WarGameMap] 地块 {coordinate} 完成，进度 {completed}/{runtimeAssets.clusters.Count}。");
+                Debug.Log($"[WarGameMap] 地块 {coordinate} 完成，进度 {completed}/{pendingClusterCount}。");
             }
 
-            foreach (MapRuntimeClusterEntry entry in runtimeAssets.clusters)
+            if (terSet.generateTerrainClusterWhenNoAsset)
             {
-                TerrainCluster cluster = TerrainCtor.ClusterList[entry.idxX, entry.idxY];
-                if (!cluster.HasLoadedLOD(0))
+                await CompleteTerrain(onlyUseLodLevel);
+            }
+        }
+
+        // 按当前 LOD 模式补齐地图范围内缺失的地形数据。
+        private async Task CompleteTerrain(int onlyUseLodLevel)
+        {
+            int firstLod = 0;
+            int endLod = terSet.LODLevel;
+            // 如果只使用某个 LOD，则只补齐这个 LOD 的地块
+            if (onlyUseLodLevel >= 0)
+            {
+                firstLod = onlyUseLodLevel;
+                endLod = onlyUseLodLevel + 1;
+            }
+            int generatedCount = 0;
+            for (int x = 0; x < TerrainCtor.terrainWidth; x++)
+            {
+                for (int y = 0; y < TerrainCtor.terrainHeight; y++)
                 {
-                    throw new InvalidOperationException("The runtime terrain requires LOD0 for every loaded cluster.");
+                    CheckManagerAlive();
+                    TerrainCluster cluster = TerrainCtor.ClusterList[x, y];
+                    int longitude = terSet.startLL.x + x;
+                    int latitude = terSet.startLL.y + y;
+                    bool generated = false;
+                    for (int lod = firstLod; lod < endLod; lod++)
+                    {
+                        if (cluster.HasLoadedLOD(lod))
+                        {
+                            continue;
+                        }
+                        // 如果开启了 TerrainSet 的地块缺失资产补齐开关，就会生成一个 高度为 -1 的地块
+                        TerrainCtor.BuildCluster_Flat(longitude, latitude, lod, -1f);
+                        generated = true;
+                        Debug.Log($"[WarGameMap] 生成固定高度地块 ({longitude}, {latitude})，LOD{lod}，高度 -1。");
+                    }
+                    if (generated)
+                    {
+                        generatedCount++;
+                        await Task.Yield();
+                    }
                 }
             }
+            CheckManagerAlive();
+            Debug.Log($"[WarGameMap] 地形补齐完成，补生成 {generatedCount} 个地块。");
         }
 
         private void CheckManagerAlive()

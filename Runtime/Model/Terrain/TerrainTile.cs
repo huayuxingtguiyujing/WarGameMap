@@ -113,6 +113,67 @@ namespace LZ.WarGameMap.Runtime
             }
         }
 
+        // 构建固定高度网格并存入普通 LOD 数据槽。
+        public void SetMeshData_Flat(int lodLevel, TerrainSettingSO setting, float height)
+        {
+            int sampleStep = 1;
+            int levelDistance = setting.LODLevel - 1 - lodLevel;
+            for (int i = 0; i < levelDistance; i++)
+            {
+                sampleStep = Mathf.Min(sampleStep * 2, setting.tileSize);
+            }
+            int gridCount = setting.tileSize / sampleStep;
+            int vertexCount = gridCount + 1;
+            int extendedGridCount = gridCount + 2;
+            int extendedVertexCount = vertexCount + 2;
+            float gridSize = (float)setting.tileSize / gridCount;
+            Vector3 startPoint = clusterStartPoint
+                + new Vector3(tileIdxX * tileSize, height, tileIdxY * tileSize);
+            tileCenterPos = startPoint + new Vector3(tileSize * 0.5f, 0f, tileSize * 0.5f);
+            TerrainMeshData data = new TerrainMeshData();
+            data.InitMeshData(tileIdxX, tileIdxY, lodLevel, gridCount,
+                extendedGridCount, vertexCount, extendedVertexCount);
+            int innerIndex = 0;
+            int outerIndex = -1;
+            for (int x = 0; x < extendedVertexCount; x++)
+            {
+                for (int y = 0; y < extendedVertexCount; y++)
+                {
+                    bool outside = x == 0 || y == 0
+                        || x == extendedVertexCount - 1 || y == extendedVertexCount - 1;
+                    Vector3 position = startPoint
+                        + new Vector3((x - 1) * gridSize, 0f, (y - 1) * gridSize);
+                    Vector2 uv = new Vector2(position.x / clusterSize, position.z / clusterSize);
+                    int vertexIndex;
+                    if (outside)
+                    {
+                        vertexIndex = outerIndex--;
+                    }
+                    else
+                    {
+                        vertexIndex = innerIndex++;
+                    }
+                    data.AddVertex(position, uv, vertexIndex);
+                    data.SetIndiceInMap(x, y, vertexIndex);
+                }
+            }
+            for (int x = 0; x < extendedGridCount; x++)
+            {
+                for (int y = 0; y < extendedGridCount; y++)
+                {
+                    int a = data.GetIndiceInMap(x, y);
+                    int b = data.GetIndiceInMap(x, y + 1);
+                    int c = data.GetIndiceInMap(x + 1, y + 1);
+                    int d = data.GetIndiceInMap(x + 1, y);
+                    data.AddTriangle(a, b, c);
+                    data.AddTriangle(a, c, d);
+                }
+            }
+            data.SetInited();
+            data.BuildOriginMeshWrapper();
+            SetLODData(lodLevel, data);
+        }
+
         // Generate this level independently; larger LOD indices use finer samples.
         public void SetMeshData_ByLOD(int lodLevel, TerrainSettingSO setting, HeightDataManager manager)
         {
@@ -192,7 +253,7 @@ namespace LZ.WarGameMap.Runtime
                     bool isVertOutOfMesh = (i == 0) || (i == vertexPerLineFixed - 1) || (j == 0) || (j == vertexPerLineFixed - 1);
                     Vector3 vert = new Vector3(gridSize * i, 0, gridSize * j) + startPoint - offsetInMeshVert;
 
-                    // NOTE : ����Ĵ��벻��ɾ��ǧ����ɾ��?
+                    // NOTE : ����Ĵ��벻��ɾ��ǧ����ɾ��?
                     float height = heightDataManager.SampleFromHeightData(longitude, latitude, vert, clusterStartPoint) / terSet.heightScale;
                     //float height = heightDataManager.SampleFromHexMap(vert);
                     //float height = 0;
@@ -294,7 +355,7 @@ namespace LZ.WarGameMap.Runtime
                     bool isVertOutOfMesh = (i == 0) || (i == vertexPerLineFixed - 1) || (j == 0) || (j == vertexPerLineFixed - 1);
                     Vector3 vert = new Vector3(gridSize * i, 0, gridSize * j) + startPoint - offsetInMeshVert;
 
-                    // NOTE : ����Ĵ��벻��ɾ��ǧ����ɾ��?
+                    // NOTE : ����Ĵ��벻��ɾ��ǧ����ɾ��?
                     //float height = SampleFromHeightData(terrainClusterSize, vert);
                     //float height = heightDataManager.SampleFromHeightData(longitude, latitude, vert, clusterStartPoint);
                     //float height = heightDataManager.SampleFromHexMap(vert);
@@ -392,7 +453,7 @@ namespace LZ.WarGameMap.Runtime
 
         public void RecaculateNormal_Mesh()
         {
-            // NOTE : ����ؿ�ʹ��?normal ��ͼ���Զ����ɵ�normal �߽�����������...�ܲ������ڼ����ĵر� 
+            // NOTE : ����ؿ�ʹ��?normal ��ͼ���Զ����ɵ�normal �߽�����������...�ܲ������ڼ����ĵر� 
             for (int i = 0; i < LODMeshes.Length; i++)
             {
                 if (LODMeshes[i] != null)
@@ -531,7 +592,7 @@ namespace LZ.WarGameMap.Runtime
             return $"{tileIdxX},{tileIdxY},{longitude},{latitude},{curLODLevel},{clusterStartPoint.ToStringFixed()}";
         }
 
-        // 计算 WriteToBinary 会写出的字节数（�?WriteToBinary、ReadFromBinary 同步维护�?
+        // 计算 WriteToBinary 会写出的字节数（�?WriteToBinary、ReadFromBinary 同步维护�?
         public int GetBinarySize() {
             return 5 * sizeof(int) + 3 * sizeof(float);
         }

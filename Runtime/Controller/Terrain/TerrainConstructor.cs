@@ -206,6 +206,13 @@ namespace LZ.WarGameMap.Runtime
             await ThreadManager.GetInstance().RunTaskAsync(exeGenTerMesh, null, token);
         }
 
+        public async Task BuildCluster_OnlyLOD(int i, int j, int lodLevel, CancellationToken token)
+        {
+            InitCluster(i, j);
+            TerrainCluster cluster = clusterList[i, j];
+            await SetMeshData_ByLOD(cluster, lodLevel, token, null);
+        }
+
         public void BuildCluster_OnlyMaxLOD(int i, int j)
         {
             InitCluster(i, j);
@@ -220,6 +227,29 @@ namespace LZ.WarGameMap.Runtime
             int latitude = this.terSet.startLL.y + j;
             GameObject clusterGo = CreateTerrainCluster(i, j);
             clusterList[i, j].InitTerrainCluster_Static(i, j, longitude, latitude, terSet, clusterGo, terMaterial);
+        }
+
+        public void BuildCluster_Flat(int longitude, int latitude, int lodLevel, float height)
+        {
+            int x = longitude - terSet.startLL.x;
+            int y = latitude - terSet.startLL.y;
+            CheckClusterIdxValid(x, y);
+            if (lodLevel < 0 || lodLevel >= terSet.LODLevel)
+            {
+                throw new ArgumentOutOfRangeException(nameof(lodLevel));
+            }
+            TerrainCluster cluster = clusterList[x, y];
+            if (!cluster.IsInited)
+            {
+                GameObject clusterObject = CreateTerrainCluster(x, y);
+                cluster.InitTerrainCluster_Static(x, y, longitude, latitude, terSet, clusterObject, terMaterial);
+            }
+            foreach (TerrainTile tile in cluster.TileList)
+            {
+                tile.SetMeshData_Flat(lodLevel, terSet, height);
+                tile.GetLODMeshes()[lodLevel].BuildOriginMesh();
+            }
+            cluster.SetLODLoaded();
         }
 
         public async Task BuildCluster_River(int i, int j, CancellationToken token)
@@ -321,7 +351,6 @@ namespace LZ.WarGameMap.Runtime
             go.name = string.Format("heightCluster_{0}_{1}", idxX, idxY);
             return go;
         }
-
 
         // Notify that build is over, now can use terrain data
         public void SetTerrainGened()
@@ -505,11 +534,17 @@ namespace LZ.WarGameMap.Runtime
             int completedTiles = 0;
             foreach (TerrainTile tile in cluster.TileList)
             {
-                reportProgress(completedTiles);
+                if (reportProgress != null)
+                {
+                    reportProgress(completedTiles);
+                }
                 token.ThrowIfCancellationRequested();
                 tile.SetMeshData_ByLOD(lodLevel, terSet, heightDataManager);
                 completedTiles++;
-                reportProgress(completedTiles);
+                if (reportProgress != null)
+                {
+                    reportProgress(completedTiles);
+                }
                 await Task.Yield();
             }
         }   
@@ -595,7 +630,7 @@ namespace LZ.WarGameMap.Runtime
                 {
                     if (cluster.IsLoaded)
                     {
-                        cluster.UpdateTerrainCluster_LODHeight(previewLODLevel, terSet.LODLevel);
+                        UpdateTerrain_LODHeight(previewLODLevel, cluster);
                     }
                 }
                 return;
@@ -738,13 +773,20 @@ namespace LZ.WarGameMap.Runtime
             DebugUtility.Log($"{name} hashSet content : {stringBuilder.ToString()}");
         }
 
-        private int UpdateTerrain_LODHeight(int curLODLevel, TerrainCluster cluster) {
+        private int UpdateTerrain_LODHeight(int curLODLevel, TerrainCluster cluster)
+        {
+            int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
+            if (onlyUseLodLevel >= 0)
+            {
+                curLODLevel = onlyUseLodLevel;
+            }
             int x = cluster.idxX;
             int y = cluster.idxY;
             return cluster.UpdateTerrainCluster_LODHeight(curLODLevel, terSet.LODLevel);
         }
 
-        private void UpdateTerrain_LODDistance(Vector3 cameraPos, TerrainCluster cluster) {
+        private void UpdateTerrain_LODDistance(Vector3 cameraPos, TerrainCluster cluster)
+        {
             int x = cluster.idxX;
             int y = cluster.idxY;
 
@@ -766,6 +808,12 @@ namespace LZ.WarGameMap.Runtime
             //}
             // TODO : fullLodLevelMap 
             TDList<int> fullLodLevelMap = clusterList[x, y].GetFullLODLevelMap(cameraPos);
+            int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
+            if (onlyUseLodLevel >= 0)
+            {
+                cluster.UpdateTerrainCluster_LODHeight(onlyUseLodLevel, terSet.LODLevel);
+                return;
+            }
             // i dont know why there need clusters as params
             // , terrainClusters[0], terrainClusters[1], terrainClusters[2], terrainClusters[3]
             cluster.UpdateTerrainCluster_LODDistance(fullLodLevelMap);

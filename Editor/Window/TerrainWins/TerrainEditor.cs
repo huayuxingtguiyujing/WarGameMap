@@ -143,7 +143,15 @@ namespace LZ.WarGameMap.MapEditor
                 int savedFiles = 0;
                 int skippedFiles = 0;
                 TerrainCtor.InitTerrainData(terSet, heightDataModels);
+                int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
+                int lowestLod = 0;
                 int highestLod = terSet.LODLevel - 1;
+                if (onlyUseLodLevel >= 0)
+                {
+                    lowestLod = onlyUseLodLevel;
+                    highestLod = onlyUseLodLevel;
+                }
+                int buildLodCount = highestLod - lowestLod + 1;
                 for (int i = 0; i < targets.Count; i++)
                 {
                     Vector2Int index = targets[i];
@@ -159,7 +167,7 @@ namespace LZ.WarGameMap.MapEditor
                     TerrainCluster cluster = TerrainCtor.CreateClusterData(longitude, latitude);
                     try
                     {
-                        for (int lod = highestLod; lod >= 0; lod--)
+                        for (int lod = highestLod; lod >= lowestLod; lod--)
                         {
                             string fileName = TerrainSettingSO.GetClusterFileName(longitude, latitude, lod);
                             string outputFile = Path.Combine(exportHandleMeshPath, fileName);
@@ -173,7 +181,7 @@ namespace LZ.WarGameMap.MapEditor
                             Action<int> reportProgress = completedTiles =>
                             {
                                 float tileProgress = (float)completedTiles / cluster.TileList.Count;
-                                float clusterProgress = (highestLod - currentLod + tileProgress) / terSet.LODLevel;
+                                float clusterProgress = (highestLod - currentLod + tileProgress) / buildLodCount;
                                 float progress = (i + clusterProgress) / targets.Count;
                                 string message = $"地块 {longitude}, {latitude}，LOD{currentLod}，Tile {completedTiles}/{cluster.TileList.Count}";
                                 bool canceled = EditorUtility.DisplayCancelableProgressBar("构建并保存地形", message, progress);
@@ -243,10 +251,16 @@ namespace LZ.WarGameMap.MapEditor
             isLodOperationRunning = true;
             try
             {
-                string pattern = TerrainSettingSO.GetClusterFileSuffixName();
-                if (lowestOnly)
+                int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
+                int loadLodLevel = 0;
+                if (onlyUseLodLevel >= 0)
                 {
-                    pattern = "*_LOD0_terrain_cluster.bytes";
+                    loadLodLevel = onlyUseLodLevel;
+                }
+                string pattern = TerrainSettingSO.GetClusterFileSuffixName();
+                if (lowestOnly || onlyUseLodLevel >= 0)
+                {
+                    pattern = $"*_LOD{loadLodLevel}_terrain_cluster.bytes";
                 }
                 // 加载所有 cluster 的地块 lod，获取它们的 filename
                 string[] files;
@@ -262,7 +276,7 @@ namespace LZ.WarGameMap.MapEditor
                         Vector2Int index = targets[i];
                         int longitude = index.x + terSet.startLL.x;
                         int latitude = index.y + terSet.startLL.y;
-                        string fileName = TerrainSettingSO.GetClusterFileName(longitude, latitude, 0);
+                        string fileName = TerrainSettingSO.GetClusterFileName(longitude, latitude, loadLodLevel);
                         files[i] = Path.Combine(exportHandleMeshPath, fileName);
                     }
                 }
@@ -276,6 +290,10 @@ namespace LZ.WarGameMap.MapEditor
                 if (lowestOnly)
                 {
                     previewLod = 0;
+                }
+                if (onlyUseLodLevel >= 0)
+                {
+                    previewLod = onlyUseLodLevel;
                 }
                 TerrainCtor.InitTerrainPreview(mapSet, terSet, terMaterial, previewLod);
 
@@ -302,7 +320,7 @@ namespace LZ.WarGameMap.MapEditor
                             int lon = checked((int)longitude);
                             int lat = checked((int)latitude);
                             // 加载完毕，应用 file 资产到 gameobject 上去显示
-                            if (lowestOnly)
+                            if (lowestOnly && onlyUseLodLevel < 0)
                             {
                                 TerrainCtor.SetMeshData_LOD0ToAll(reader, lon, lat);
                             }
@@ -458,144 +476,15 @@ namespace LZ.WarGameMap.MapEditor
 
         #endregion
 
-        #region 构建地形-Hex流程[Deprecated]
-
-        // TODO : 下面一整块在后续都会被去除掉！！不再使用高度图来构建 Hex 的地图，可能仅会通过高度图确定某个地区的地形
-        // 然后再用新的类cv的流程去构建地图
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [LabelText("当前操作Hex地图对象")]
-        //public HexMapSO rawHexMapSO;
-        public string temp = "占位符";
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [LabelText("当前Hex地图材质")]
-        public Material hexMaterial;
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [LabelText("当前Hex地图纹理")]
-        public Texture2D rawHexMapTexture;
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [LabelText("导出位置")]
-        public string exportHexMapSOPath = MapStoreEnum.TerrainHexMapPath;
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [LabelText("起始经纬度")]
-        public Vector2Int startLongitudeLatitude = new Vector2Int(109, 32);
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [LabelText("当前操作的cluster索引")]
-        public Vector2Int curClusterIdx_Hex;
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [Button("生成RawHexMapSO", ButtonSizes.Medium)]
-        private void GenerateRawHexMap() {
-
-            HeightDataManager heightDataManager = new HeightDataManager();
-            heightDataManager.InitHeightDataManager(heightDataModels, terSet, hexSet, null);
-
-            // TODO : 不应该使用 高度图生成 RawHexMapSO
-            //rawHexMapSO = CreateInstance<HexMapSO>();
-            //rawHexMapSO.InitRawHexMap(EditorSceneManager.hexSet.mapWidth, EditorSceneManager.hexSet.mapHeight);
-            //HexCtor.GenerateRawHexMap(startLongitudeLatitude, rawHexMapSO, heightDataManager);
-
-        }
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [Button("生成RawHexMap纹理", ButtonSizes.Medium)]
-        private void GenerateRawHexTexture() {
-            //if (rawHexMapSO == null) {
-            //    Debug.LogError("rawHexMapSO is null!");
-            //    return;
-            //}
-
-            //rawHexMapTexture = new Texture2D(rawHexMapSO.mapWidth, rawHexMapSO.mapHeight);
-            //foreach (var gridTerrainData in rawHexMapSO.GridTerrainDataList) {
-            //    Vector2Int pos = gridTerrainData.GetHexPos();
-            //    Color color = gridTerrainData.GetTerrainColor();
-            //    // TODO : 下面的生成步骤还是有问题！没有照顾到 hex 坐标的特性
-            //    //Vector2Int fixed_pos = new Vector2Int(rawHexMapTexture.width - pos.x, rawHexMapTexture.height - pos.y);
-            //    //Vector2Int fixed_pos = new Vector2Int(pos.x, rawHexMapTexture.height - pos.y);
-            //    //Vector2Int fixed_pos = new Vector2Int(rawHexMapTexture.width - pos.x, pos.y);
-            //    //Vector2Int fixed_pos = new Vector2Int(pos.y, pos.x);
-            //    Vector2Int fixed_pos = new Vector2Int(pos.x, pos.y);
-            //    rawHexMapTexture.SetPixel(fixed_pos.x, fixed_pos.y, color);
-            //}
-            //Debug.Log($"generate hex texture : {rawHexMapTexture.width}x{rawHexMapTexture.height}");
-        }
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [Button("保存RawHexMapSO", ButtonSizes.Medium)]
-        private void SaveRawHexMap() {
-
-            CheckExportPath();
-            //string soName = $"RawHexMap_{rawHexMapSO.mapWidth}x{rawHexMapSO.mapHeight}_{UnityEngine.Random.Range(0, 100)}.asset";
-            //string RawHexPath = exportHexMapSOPath + $"/{soName}";
-            //AssetDatabase.CreateAsset(rawHexMapSO, RawHexPath);
-            //Debug.Log($"successfully create Hex Map, path : {RawHexPath}");
-        }
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [Button("保存RawHexMap纹理", ButtonSizes.Medium)]
-        private void SaveRawHexTexture() {
-            if (rawHexMapTexture == null) {
-                Debug.LogError("rawHexMapTexture is null!");
-                return;
-            }
-
-            CheckExportPath();
-            string textureName = $"hexTexture_{rawHexMapTexture.width}x{rawHexMapTexture.height}_{UnityEngine.Random.Range(0, 100)}";
-            TextureUtility.SaveTextureAsAsset(exportHexMapSOPath, textureName, rawHexMapTexture);
-        }
-
-        private void CheckExportPath() {
-            string mapSOFolerName = AssetsUtility.GetFolderFromPath(exportHexMapSOPath);
-            if (!AssetDatabase.IsValidFolder(exportHexMapSOPath)) {
-                AssetDatabase.CreateFolder(MapStoreEnum.TerrainRootPath, mapSOFolerName);
-            }
-        }
-
-        [FoldoutGroup("构建地形-Hex流程[Deprecated]")]
-        [Button("生成Hex版本Terrain", ButtonSizes.Medium)]
-        private void GenerateTerrainByHex() {
-            if (EditorSceneManager.HexSet == null) {
-                Debug.LogError("hex Set is null!");
-                return;
-            }
-            //if (rawHexMapSO == null) {
-            //    Debug.LogError("rawHexMapSO is null!");
-            //    return;
-            //}
-            if (TerrainCtor == null) {
-                Debug.LogError("TerrainCtor is null!");
-                return;
-            }
-            
-
-            //rawHexMapSO.UpdateGridTerrainData();
-            
-            // TODO : hex 流程有待完善
-            //TerrainCtor.BuildCluster(curClusterIdx_Hex.x, curClusterIdx_Hex.y); // ?
-
-            // Terrain的size和hexmap的size不一定要对应
-            // 第一步：继续按TerrainCtor的方式去生成 TerrainMesh（cluster-tile的结构）
-            // 第二步：遍历生成mesh的时候，找到该点对应的hex格子
-            // 第三步：根据hex格子高度，设置vert高度；根据hex格子坡度，调整vert
-        }
-
-        #endregion
-
-
         // TODO : UNCOMPLETE
         #region 地形网格持久化
 
-        [FoldoutGroup("地形持久化")]
+        [FoldoutGroup("地形持久化[Deprecated]")]
         [LabelText("地形资产所在路径"), ReadOnly]
         public string exportHandleMeshPath = MapStoreEnum.TerrainMeshSerializedPath;    // TerrainMeshAssetPath
 
 
-        [FoldoutGroup("地形持久化")]
+        [FoldoutGroup("地形持久化[Deprecated]")]
         [Button("导出当前地形为资产", ButtonSizes.Medium)]
         private void ExportTerrainAsMesh()
         {
@@ -606,7 +495,15 @@ namespace LZ.WarGameMap.MapEditor
                 {
                     continue;
                 }
-                for (int lod = 0; lod < terSet.LODLevel; lod++)
+                int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
+                int firstLod = 0;
+                int saveLodCount = terSet.LODLevel;
+                if (onlyUseLodLevel >= 0)
+                {
+                    firstLod = onlyUseLodLevel;
+                    saveLodCount = onlyUseLodLevel + 1;
+                }
+                for (int lod = firstLod; lod < saveLodCount; lod++)
                 {
                     bool completeLod = true;
                     foreach (TerrainTile tile in cluster.TileList)
@@ -629,7 +526,7 @@ namespace LZ.WarGameMap.MapEditor
             TerrainAddressablesEditor.AddTerrainMeshToAB(exportHandleMeshPath);
         }
 
-        [FoldoutGroup("地形持久化")]
+        [FoldoutGroup("地形持久化[Deprecated]")]
         [Button("测试-刷新group", ButtonSizes.Medium)]
         private void RefreshTerrainLoader()
         {
@@ -637,7 +534,7 @@ namespace LZ.WarGameMap.MapEditor
         }
 
 
-        [FoldoutGroup("地形持久化")]
+        [FoldoutGroup("地形持久化[Deprecated]")]
         [Button("导入资产到当前地形", ButtonSizes.Medium)]
         // TODO: Reuse the Runtime import entry after the one-click loading flow is implemented and verified.
         private async void ImportMeshToTerrain()
@@ -646,7 +543,6 @@ namespace LZ.WarGameMap.MapEditor
         }
 
         #endregion
-
 
         #region 地形减面
 
@@ -677,10 +573,7 @@ namespace LZ.WarGameMap.MapEditor
         #endregion
 
         public override void Destory() {
-            if (rawHexMapTexture != null) {
-                GameObject.DestroyImmediate(rawHexMapTexture);
-                rawHexMapTexture = null;
-            }
+
         }
 
     }

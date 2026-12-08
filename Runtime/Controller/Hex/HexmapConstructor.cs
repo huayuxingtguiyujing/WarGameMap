@@ -551,8 +551,9 @@ namespace LZ.WarGameMap.Runtime {
                 return null;
             }
 
-            Vector2 worldXZ = new Vector2(worldPosition.x, worldPosition.z);
-            Hexagon hexagon = HexHelper.PixelToAxialHex(worldXZ, hexSet.hexGridSize);
+            Vector3 gridPosition = worldPosition - hexSet.originOffset;
+            Vector2 gridXZ = new Vector2(gridPosition.x, gridPosition.z);
+            Hexagon hexagon = HexHelper.PixelToAxialHex(gridXZ, hexSet.hexGridSize);
             Vector2Int coordinate = HexHelper.AxialToOffset(hexagon);
             return GetHexMapGrid(coordinate);
         }

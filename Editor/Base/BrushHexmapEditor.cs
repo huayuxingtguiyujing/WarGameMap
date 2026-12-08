@@ -284,7 +284,7 @@ namespace LZ.WarGameMap.MapEditor
             }
 
             // Get hex grids offset coord by worldPos
-            Vector2 pos = new Vector2(worldPos.x, worldPos.z);
+            Vector2 pos = new Vector2(worldPos.x - hexSet.originOffset.x, worldPos.z - hexSet.originOffset.z);
             Vector2Int offsetHexPos = HexHelper.AxialToOffset(HexHelper.PixelToAxialHex(pos, hexSet.hexGridSize));
             List<Vector2Int> offsetHexList = HexHelper.GetOffsetHexNeighbour_Scope(offsetHexPos, brushScope);
 

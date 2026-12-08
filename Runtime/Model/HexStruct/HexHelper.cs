@@ -77,6 +77,11 @@ namespace LZ.WarGameMap.Runtime
             return new Hexagon(hex.x, hex.y, hex.z);
         }
 
+        public static Hexagon PixelToAxialHex(Vector2 worldPos, int hexGridSize, Layout layout) {
+            Vector2 origin = new Vector2((float)layout.Origin.x, (float)layout.Origin.y);
+            return PixelToAxialHex(worldPos - origin, hexGridSize);
+        }
+
         public static Vector2Int AxialToOffset(Hexagon hex) {
             var col = hex.q + (hex.r - (hex.r & 1)) / 2;
             var row = hex.r;

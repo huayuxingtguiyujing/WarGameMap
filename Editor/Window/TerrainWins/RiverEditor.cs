@@ -577,11 +577,6 @@ namespace LZ.WarGameMap.MapEditor
                 ChooseRiverEvent.Invoke(riverID, this);
             }
 
-            // [HorizontalGroup("RiverBtns"), Button("编辑起点（暂时没用）")]
-            // private void EditStart() {
-            //     EditStartEvent.Invoke(riverID, this);
-            // }
-
             // NOTE : 开始我想使用 贝塞尔曲线 拟真河流 的制作流，但是发现了一个问题
             // 当河流有多段分支的时候，贝塞尔曲线也需要分段，这样的编辑对于河流密集的情况非常麻烦
             // 所以，为提醒后来者：若你确保河流不分段，可以生成贝塞尔曲线-保存河流
@@ -873,18 +868,12 @@ namespace LZ.WarGameMap.MapEditor
             return bezierCurveEditor;
         }
 
+        // TODO ： 我计划在未来彻底废弃曲线这一个制作流，转为用 texture 实现即可
         // 保存河流数据的逻辑
         private void SaveCurveEvent(ushort riverID, EditingRiverData riverData) 
         {
             if(curEditRiverID != riverID) {
                 Debug.LogError("please choose this river data before save it (only with which we can get river Edit data)");
-                return;
-            }
-
-            // Texture should be saved, and curve should be saved too
-            if (curBezierCurveEditor == null)
-            {
-                Debug.LogError("you should generate curve for this river firstly");
                 return;
             }
 

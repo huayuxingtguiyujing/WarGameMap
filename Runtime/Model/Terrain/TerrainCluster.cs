@@ -183,12 +183,21 @@ namespace LZ.WarGameMap.Runtime
                 DebugUtility.LogError("un valid river data manager, so can not init river!", DebugPriority.Medium);
                 return;
             }
+            int onlyUseLodLevel = terSet.GetOnlyUseLodLevel();
             int tileNumPerLine = terSet.clusterSize / terSet.tileSize;
             for (int i = 0; i < tileNumPerLine; i++)
             {
                 for (int j = 0; j < tileNumPerLine; j++)
                 {
-                    tileList[i, j].ApplyRiverEffect(heightDataManager, riverDataManager);
+                    if (onlyUseLodLevel >= 0)
+                    {
+                        TerrainMeshData meshData = tileList[i, j].GetLODMeshes()[onlyUseLodLevel];
+                        meshData.ApplyRiverEffect(heightDataManager, riverDataManager);
+                    }
+                    else
+                    {
+                        tileList[i, j].ApplyRiverEffect(heightDataManager, riverDataManager);
+                    }
                 }
             }
         }

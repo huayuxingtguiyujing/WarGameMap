@@ -211,6 +211,7 @@ namespace LZ.WarGameMap.Runtime
             MainMaterial.SetInt("_HexmapWidth", hexSet.mapWidth);
             MainMaterial.SetInt("_HexmapHeight", hexSet.mapHeight);
             MainMaterial.SetInt("_HexGridSize", hexSet.hexGridSize);
+            MainMaterial.SetVector("_HexOriginXZ", new Vector4(hexSet.originOffset.x, hexSet.originOffset.z, 0f, 0f));
             MainMaterial.SetFloat("_EdgeRatio", hexSet.hexEdgeRatio);
             // Hex setting
             //_HexGridScale("Hex Grid Scale", Float) = 2
@@ -273,6 +274,7 @@ namespace LZ.WarGameMap.Runtime
 
             // 与 C# 拾取共用 HexSetting 中的格子尺寸，统一世界 XZ 坐标换算。
             TerLandformMaterial.SetFloat("_HexGridSize", hexSet.hexGridSize);
+            TerLandformMaterial.SetVector("_HexOriginXZ", new Vector4(hexSet.originOffset.x, hexSet.originOffset.z, 0f, 0f));
 
             // 区域划分所需纹理（ApplyRegionDivide 依赖 _RegionTexture）
             TerLandformMaterial.SetTexture("_RegionTexture", RegionTexture);
@@ -383,7 +385,7 @@ namespace LZ.WarGameMap.Runtime
         public void UpdateMapRender()
         {
             UpdateHexHighlight();
-            LogHexHighlight();
+            //LogHexHighlight();
         }
 
         #region Hex Hover Highlight
@@ -407,10 +409,10 @@ namespace LZ.WarGameMap.Runtime
                 return;
             }
 
+            // 通过悬停的坐标计算出对应的格子
             hoverWorldPosition = Vector3.zero;
             Vector3 mapPosition;
-            if (hoverHexConstructor == null
-                || !CameraUtil.TryGetMouseMapPosition(hoverCamera, out mapPosition))
+            if (hoverHexConstructor == null || !CameraUtil.TryGetMouseMapPosition(hoverCamera, out mapPosition))
             {
                 highlightDebugStatus = "Mouse pick failed or Hex constructor missing";
                 ClearHexHighlight();
@@ -586,6 +588,7 @@ namespace LZ.WarGameMap.Runtime
             // SetFloat 无三参重载，用全局两参版本（对所有 kernel 生效）
             RegionSDFShader.SetFloat("_HexGridSize", s);
             RegionSDFShader.SetFloat("_RegionSDFTexelWorldSize", regionSDFTexelWorldSize);
+            RegionSDFShader.SetVector("_HexOriginXZ", new Vector4(hexSet.originOffset.x, hexSet.originOffset.z, 0f, 0f));
             RegionSDFShader.SetFloat("_RegionColorEpsilon", 0.01f);
             RegionSDFShader.SetFloat("_RegionSDFMaxDistanceWorld", hexSet.hexGridSize * 16.0f);
 

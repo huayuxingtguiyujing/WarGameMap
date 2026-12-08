@@ -29,6 +29,7 @@ Shader "WarGameMap/Terrain/TerrainHeightSmooth"
         _HexmapWidth("Hexmap Width", Int) = 256
         _HexmapHeight("Hexmap Height", Int) = 256
         _HexGridSize("Hex Grid Size", Range(1, 300)) = 20
+        _HexOriginXZ("Hex Origin XZ", Vector) = (0, 0, 0, 0)
         // 描边-边界相关
         _EdgeRatio("Edge Ratio", Float) = 0.8
         
